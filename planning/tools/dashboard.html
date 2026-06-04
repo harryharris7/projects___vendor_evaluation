@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>VEP Planning Dashboard</title>
+<script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:#f5f5f5;color:#333}
+.topbar{background:#1a1a2e;color:#fff;padding:12px 24px;display:flex;align-items:center;gap:16px}
+.topbar h1{font-size:18px;font-weight:600}
+.topbar .stats{font-size:13px;opacity:.8;margin-left:auto}
+.tabs{display:flex;gap:0;background:#fff;border-bottom:2px solid #e0e0e0}
+.tab{padding:10px 24px;cursor:pointer;font-weight:500;border-bottom:2px solid transparent;margin-bottom:-2px}
+.tab.active{border-bottom-color:#4361ee;color:#4361ee}
+.content{max-width:1400px;margin:0 auto;padding:20px}
+.filters{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+.filters input,.filters select{padding:8px 12px;border:1px solid #ddd;border-radius:6px;font-size:14px}
+.filters input{flex:1;min-width:200px}
+table{width:100%;border-collapse:collapse;background:#fff;border-radius:8px;overflow:hidden;box-shadow:0 1px 3px rgba(0,0,0,.1)}
+th{background:#f8f9fa;text-align:left;padding:10px 14px;font-size:13px;font-weight:600;color:#555;border-bottom:2px solid #e0e0e0}
+td{padding:10px 14px;font-size:14px;border-bottom:1px solid #f0f0f0}
+tr:hover{background:#f8f9ff}
+tr.expanded{background:#eef}
+.badge{display:inline-block;padding:2px 10px;border-radius:12px;font-size:12px;font-weight:600}
+.badge-draft{background:#e0e0e0;color:#555}
+.badge-ready{background:#d4edda;color:#155724}
+.badge-progress{background:#fff3cd;color:#856404}
+.badge-review{background:#cce5ff;color:#004085}
+.badge-done{background:#c3e6cb;color:#155724}
+.badge-must{background:#f8d7da;color:#721c24}
+.badge-should{background:#fff3cd;color:#856404}
+.badge-nice{background:#d4edda;color:#155724}
+.detail{padding:0;background:#fafafa;border-top:1px solid #eee;font-size:13px;line-height:1.6;display:none}
+.detail.show{display:table-row}
+.detail td{padding:0}
+.story-body{padding:20px 28px;max-width:900px}
+.story-body h2{font-size:16px;font-weight:700;color:#1a1a2e;margin:20px 0 8px;padding-bottom:6px;border-bottom:1px solid #e0e0e0}
+.story-body h2:first-child{margin-top:0}
+.story-body p{margin:6px 0;color:#444}
+.story-body strong{color:#333}
+.story-body ul,.story-body ol{margin:6px 0 6px 20px}
+.story-body li{margin:4px 0}
+.story-body code{background:#e8e8e8;padding:1px 5px;border-radius:3px;font-size:12px}
+.story-body blockquote{border-left:3px solid #4361ee;margin:8px 0;padding:6px 14px;background:#f0f4ff;color:#555}
+.story-body input[type="checkbox"]{margin-right:6px}
+.story-meta{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:16px;padding:12px 16px;background:#fff;border-radius:6px;border:1px solid #e8e8e8}
+.story-meta .meta-item{font-size:12px;color:#666}
+.story-meta .meta-item strong{color:#333}
+.click{cursor:pointer}
+.kanban{display:flex;gap:16px;min-height:400px}
+.kanban-col{flex:1;background:#fff;border-radius:8px;padding:12px;box-shadow:0 1px 3px rgba(0,0,0,.1)}
+.kanban-col h3{font-size:14px;margin-bottom:12px;padding-bottom:8px;border-bottom:2px solid #e0e0e0}
+.kanban-card{padding:10px;margin-bottom:8px;background:#f8f9fa;border-radius:6px;border-left:3px solid #4361ee;font-size:13px}
+.kanban-card .id{font-weight:600;color:#4361ee}
+.kanban-card .title{margin-top:4px}
+.progress-bar{height:8px;background:#e0e0e0;border-radius:4px;overflow:hidden;margin:4px 0}
+.progress-fill{height:100%;background:#4361ee;border-radius:4px;transition:width .3s}
+.error-box{padding:24px;text-align:center;color:#721c24;background:#f8d7da;border-radius:8px;margin:40px}
+.summary-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:16px;margin-bottom:20px}
+.summary-card{background:#fff;padding:16px;border-radius:8px;box-shadow:0 1px 3px rgba(0,0,0,.1);text-align:center}
+.summary-card .number{font-size:32px;font-weight:700;color:#4361ee}
+.summary-card .label{font-size:13px;color:#777;margin-top:4px}
+</style>
+</head>
+<body>
+<div class="topbar">
+  <h1>VEP Planning Dashboard</h1>
+  <span class="stats" id="topStats">Loading...</span>
+</div>
+<div class="tabs">
+  <div class="tab active" onclick="showTab('backlog')">Backlog</div>
+  <div class="tab" onclick="showTab('sprint')">Sprint Board</div>
+</div>
+<div class="content" id="backlogTab">
+  <div class="summary-cards" id="summaryCards"></div>
+  <div class="filters">
+    <input type="text" id="search" placeholder="Search stories..." oninput="render()">
+    <select id="fEpic" onchange="render()"><option value="">All Epics</option></select>
+    <select id="fStatus" onchange="render()">
+      <option value="">All Status</option>
+      <option value="draft">Draft</option>
+      <option value="ready-for-dev">Ready</option>
+      <option value="in-progress">In Progress</option>
+      <option value="review">Review</option>
+      <option value="done">Done</option>
+    </select>
+    <select id="fPriority" onchange="render()">
+      <option value="">All Priority</option>
+      <option value="must-have">Must-have</option>
+      <option value="should-have">Should-have</option>
+      <option value="nice-to-have">Nice-to-have</option>
+    </select>
+  </div>
+  <table>
+    <thead><tr><th>ID</th><th>Title</th><th>Epic</th><th>Feature</th><th>Priority</th><th>Estimate</th><th>Status</th></tr></thead>
+    <tbody id="storyTable"></tbody>
+  </table>
+</div>
+<div class="content" id="sprintTab" style="display:none">
+  <div class="kanban" id="kanban"></div>
+</div>
+<script>
+let stories=[], statusRows=[], summary={};
+const API='';
+
+async function load(){
+  try{
+    const [sr,st,su]=await Promise.all([fetch('/api/stories').then(r=>r.json()),fetch('/api/status').then(r=>r.json()),fetch('/api/summary').then(r=>r.json())]);
+    stories=sr.stories||[];statusRows=st.rows||[];summary=su;
+    document.getElementById('topStats').textContent=`${summary.totalStories} stories | ${summary.epics} epics | Updated: ${new Date(summary.lastUpdate).toLocaleTimeString()}`;
+    buildFilters();renderSummary();render();renderKanban();
+  }catch(e){
+    document.getElementById('storyTable').innerHTML='<tr><td colspan="7" class="error-box">Cannot connect to server. Run: cd planning/tools && node server.js</td></tr>';
+  }
+}
+
+function buildFilters(){
+  const epics=[...new Set(stories.map(s=>s.epic).filter(Boolean))].sort();
+  const sel=document.getElementById('fEpic');
+  epics.forEach(e=>{const o=document.createElement('option');o.value=e;o.textContent=e;sel.appendChild(o);});
+}
+
+function renderSummary(){
+  const c=document.getElementById('summaryCards');
+  const bs=summary.byStatus||{};const bp=summary.byPriority||{};
+  c.innerHTML=`
+    <div class="summary-card"><div class="number">${summary.totalStories||0}</div><div class="label">Total Stories</div></div>
+    <div class="summary-card"><div class="number">${bs.draft||0}</div><div class="label">Draft</div></div>
+    <div class="summary-card"><div class="number">${(bs['ready-for-dev']||0)+(bs['in-progress']||0)+(bs.review||0)}</div><div class="label">Active</div></div>
+    <div class="summary-card"><div class="number">${bs.done||0}</div><div class="label">Done</div></div>
+    <div class="summary-card"><div class="number">${bp['must-have']||0}</div><div class="label">Must-have</div></div>
+  `;
+}
+
+function renderMd(text){
+  if(typeof marked!=='undefined'){
+    const html=marked.parse(text,{breaks:true,gfm:true});
+    return html.replace(/\[ \]/g,'<input type="checkbox" disabled>').replace(/\[x\]/gi,'<input type="checkbox" checked disabled>');
+  }
+  return '<pre>'+text.replace(/</g,'&lt;')+'</pre>';
+}
+
+function badgeClass(status){return({draft:'badge-draft','ready-for-dev':'badge-ready','in-progress':'badge-progress',review:'badge-review',done:'badge-done'})[status]||'badge-draft';}
+function priClass(p){return({['must-have']:'badge-must',['should-have']:'badge-should',['nice-to-have']:'badge-nice'})[p]||'';}
+
+function render(){
+  const q=(document.getElementById('search').value||'').toLowerCase();
+  const fe=document.getElementById('fEpic').value;
+  const fs=document.getElementById('fStatus').value;
+  const fp=document.getElementById('fPriority').value;
+  let list=stories;
+  if(q)list=list.filter(s=>(s.id||'').toLowerCase().includes(q)||(s.title||'').toLowerCase().includes(q));
+  if(fe)list=list.filter(s=>s.epic===fe);
+  if(fs)list=list.filter(s=>s.status===fs);
+  if(fp)list=list.filter(s=>s.priority===fp);
+  const tb=document.getElementById('storyTable');
+  tb.innerHTML=list.map(s=>`
+    <tr class="click" onclick="toggle('${s.id}')">
+      <td><strong>${s.id||''}</strong></td>
+      <td>${s.title||''}</td>
+      <td>${s.epic||''}</td>
+      <td>${s.feature||''}</td>
+      <td><span class="badge ${priClass(s.priority)}">${s.priority||''}</span></td>
+      <td>${s.estimate||''}</td>
+      <td><span class="badge ${badgeClass(s.status)}">${s.status||''}</span></td>
+    </tr>
+    <tr class="detail" id="det-${s.id}"><td colspan="7">
+      <div class="story-body">
+        <div class="story-meta">
+          <span class="meta-item"><strong>ID:</strong> ${s.id||''}</span>
+          <span class="meta-item"><strong>Epic:</strong> ${s.epic||''}</span>
+          <span class="meta-item"><strong>Feature:</strong> ${s.feature||''}</span>
+          <span class="meta-item"><strong>Priority:</strong> <span class="badge ${priClass(s.priority)}">${s.priority||''}</span></span>
+          <span class="meta-item"><strong>Estimate:</strong> ${s.estimate||''}</span>
+          <span class="meta-item"><strong>Status:</strong> <span class="badge ${badgeClass(s.status)}">${s.status||''}</span></span>
+          <span class="meta-item"><strong>Depends:</strong> ${(s.depends_on||[]).join(', ')||'none'}</span>
+        </div>
+        ${renderMd(s.body||'')}
+      </div>
+    </td></tr>
+  `).join('');
+}
+
+function toggle(id){const el=document.getElementById('det-'+id);if(el)el.classList.toggle('show');}
+
+function renderKanban(){
+  const cols={['ready-for-dev']:[],['in-progress']:[],review:[]};
+  stories.forEach(s=>{if(cols[s.status])cols[s.status].push(s);});
+  const kb=document.getElementById('kanban');
+  kb.innerHTML=Object.entries(cols).map(([status,items])=>`
+    <div class="kanban-col">
+      <h3>${status} (${items.length})</h3>
+      ${items.map(s=>`<div class="kanban-card"><div class="id">${s.id}</div><div class="title">${s.title||''}</div></div>`).join('')}
+      ${items.length===0?'<div style="color:#999;font-size:13px;text-align:center;padding:20px">No stories</div>':''}
+    </div>
+  `).join('');
+}
+
+function showTab(tab){
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+  document.getElementById('backlogTab').style.display=tab==='backlog'?'block':'none';
+  document.getElementById('sprintTab').style.display=tab==='sprint'?'block':'none';
+  event.target.classList.add('active');
+}
+
+load();setInterval(load,30000);
+</script>
+</body>
+</html>

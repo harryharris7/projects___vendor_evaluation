@@ -1,0 +1,606 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>VEP Planning Dashboard</title>
+<style>
+:root {
+  --bg:      #0d1117;
+  --bg2:     #161b27;
+  --bg3:     #1c2333;
+  --bg4:     #222d3f;
+  --border:  #2a3448;
+  --border2: #38445a;
+  --text:    #cdd9e5;
+  --text2:   #8b949e;
+  --text3:   #545d68;
+  --accent:  #4493f8;
+  --accent2: #1f6feb;
+  --green:   #3fb950;
+  --amber:   #d29922;
+  --red:     #f85149;
+  --purple:  #a371f7;
+  --teal:    #2dd4bf;
+  --r:       8px;
+  --r-sm:    5px;
+}
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; font-size: 14px; line-height: 1.5; }
+
+/* ── topbar ── */
+.topbar { display: flex; align-items: center; gap: 14px; padding: 0 20px; height: 50px; background: var(--bg2); border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 200; }
+.logo { font-weight: 700; font-size: 14px; letter-spacing: -.2px; display: flex; align-items: center; gap: 8px; }
+.logo-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
+.topbar-sep { flex: 1; }
+.server-pill { font-size: 11px; font-weight: 600; padding: 3px 10px; border-radius: 20px; display: flex; align-items: center; gap: 5px; }
+.server-pill::before { content: ''; width: 6px; height: 6px; border-radius: 50%; }
+.pill-ok  { background: #0d2618; color: var(--green);  border: 1px solid #1a4428; }
+.pill-ok::before  { background: var(--green); }
+.pill-err { background: #2d1117; color: var(--red);    border: 1px solid #5a1e1e; }
+.pill-err::before { background: var(--red); animation: pulse 1s ease infinite; }
+@keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.4} }
+
+/* ── tabs ── */
+.tabbar { display: flex; padding: 0 20px; background: var(--bg2); border-bottom: 1px solid var(--border); gap: 4px; }
+.tab { padding: 11px 14px; cursor: pointer; font-size: 13px; font-weight: 500; color: var(--text2); border-bottom: 2px solid transparent; transition: color .15s; user-select: none; }
+.tab:hover { color: var(--text); }
+.tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+/* ── main ── */
+.main { padding: 20px; max-width: 1440px; margin: 0 auto; }
+.pane { display: none; }
+.pane.active { display: block; }
+
+/* ── summary cards ── */
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 10px; margin-bottom: 20px; }
+.card { background: var(--bg2); border: 1px solid var(--border); border-radius: var(--r); padding: 14px 16px; }
+.card-n { font-size: 26px; font-weight: 700; line-height: 1.1; }
+.card-l { font-size: 10px; color: var(--text2); margin-top: 3px; text-transform: uppercase; letter-spacing: .07em; }
+.n-all    { color: var(--text); }
+.n-done   { color: var(--green); }
+.n-review { color: var(--purple); }
+.n-prog   { color: var(--accent); }
+.n-ready  { color: var(--teal); }
+.n-draft  { color: var(--text2); }
+
+/* ── toolbar ── */
+.toolbar { display: flex; gap: 8px; margin-bottom: 14px; flex-wrap: wrap; align-items: center; }
+.search-wrap { position: relative; flex: 1; min-width: 200px; }
+.search-wrap input {
+  width: 100%; background: var(--bg2); border: 1px solid var(--border);
+  border-radius: var(--r-sm); padding: 7px 10px 7px 32px;
+  color: var(--text); font-size: 13px; outline: none; transition: border-color .15s;
+}
+.search-wrap input:focus { border-color: var(--accent); }
+.search-icon { position: absolute; left: 9px; top: 50%; transform: translateY(-50%); color: var(--text3); font-size: 15px; pointer-events: none; }
+select {
+  background: var(--bg2); border: 1px solid var(--border); border-radius: var(--r-sm);
+  padding: 7px 10px; color: var(--text); font-size: 13px; outline: none; cursor: pointer;
+}
+select:focus { border-color: var(--accent); }
+
+/* ── table ── */
+.tbl-wrap { background: var(--bg2); border: 1px solid var(--border); border-radius: var(--r); overflow: hidden; }
+table { width: 100%; border-collapse: collapse; }
+thead { background: var(--bg3); }
+th { padding: 9px 12px; text-align: left; font-size: 10px; font-weight: 600; color: var(--text2); text-transform: uppercase; letter-spacing: .07em; border-bottom: 1px solid var(--border); white-space: nowrap; }
+td { padding: 10px 12px; border-bottom: 1px solid var(--border); font-size: 13px; vertical-align: middle; }
+tr:last-child td { border-bottom: none; }
+tr.s-row { cursor: pointer; transition: background .1s; }
+tr.s-row:hover td { background: var(--bg3); }
+tr.s-row.expanded td { background: var(--bg3); }
+
+/* ── detail panel ── */
+tr.d-row td { background: var(--bg3); padding: 0; border-bottom: 1px solid var(--border); }
+.d-panel { padding: 18px 20px; display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+.d-section h4 { font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: .07em; color: var(--text2); margin-bottom: 7px; }
+.d-section p  { font-size: 13px; color: var(--text2); line-height: 1.65; }
+.ac-list { list-style: none; }
+.ac-item { display: flex; gap: 8px; align-items: flex-start; padding: 3px 0; font-size: 13px; color: var(--text2); }
+.ac-box { width: 15px; height: 15px; border-radius: 3px; flex-shrink: 0; margin-top: 1px; display: flex; align-items: center; justify-content: center; font-size: 9px; font-weight: 700; }
+.ac-box.done { background: var(--green); color: #000; }
+.ac-box.todo { border: 1.5px solid var(--border2); }
+.d-actions { grid-column: 1 / -1; display: flex; gap: 8px; padding-top: 12px; border-top: 1px solid var(--border); }
+
+/* ── edit form ── */
+.e-form { grid-column: 1 / -1; background: var(--bg4); border-radius: var(--r-sm); padding: 18px; display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; }
+.fg { display: flex; flex-direction: column; gap: 4px; }
+.fg.full { grid-column: 1 / -1; }
+.fg label { font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--text2); }
+.fg input, .fg select, .fg textarea {
+  background: var(--bg2); border: 1px solid var(--border); border-radius: var(--r-sm);
+  padding: 7px 9px; color: var(--text); font-size: 13px; outline: none; font-family: inherit;
+}
+.fg input:focus, .fg select:focus, .fg textarea:focus { border-color: var(--accent); }
+.fg textarea { resize: vertical; min-height: 60px; }
+.ac-edit-row { display: flex; gap: 6px; align-items: center; margin-bottom: 5px; }
+.ac-edit-row input[type="checkbox"] { width: 15px; height: 15px; accent-color: var(--green); flex-shrink: 0; cursor: pointer; }
+.ac-edit-row input[type="text"] {
+  flex: 1; background: var(--bg2); border: 1px solid var(--border);
+  border-radius: 4px; padding: 5px 8px; color: var(--text); font-size: 12px; outline: none;
+}
+.ac-edit-row input[type="text"]:focus { border-color: var(--accent); }
+.form-btns { grid-column: 1 / -1; display: flex; gap: 8px; }
+
+/* ── buttons ── */
+.btn { padding: 6px 13px; border-radius: var(--r-sm); border: none; font-size: 12px; font-weight: 600; cursor: pointer; transition: all .15s; font-family: inherit; }
+.btn-primary { background: var(--accent); color: #fff; }
+.btn-primary:hover { background: var(--accent2); }
+.btn-ghost { background: transparent; color: var(--text2); border: 1px solid var(--border); }
+.btn-ghost:hover { background: var(--bg3); color: var(--text); }
+
+/* ── badges ── */
+.badge { display: inline-block; font-size: 10px; font-weight: 700; padding: 2px 6px; border-radius: 10px; letter-spacing: .03em; text-transform: uppercase; white-space: nowrap; }
+.b-draft     { background: #1c2333; color: var(--text3); border: 1px solid var(--border); }
+.b-ready     { background: #0a2d2a; color: var(--teal);   border: 1px solid #134e4a; }
+.b-inprog    { background: #0d2150; color: #7eb8ff;       border: 1px solid #1b3e8a; }
+.b-review    { background: #200d4a; color: #c4aef8;       border: 1px solid #4e2aad; }
+.b-done      { background: #0a2d18; color: var(--green);  border: 1px solid #1a4e2e; }
+.b-deprecated{ background: #1c1c1c; color: var(--text3);  border: 1px solid var(--border); }
+.b-must      { background: #3d0b0b; color: #ffb3b3;       border: 1px solid #7a1515; }
+.b-should    { background: #2d2005; color: var(--amber);  border: 1px solid #5a4010; }
+.b-nice      { background: #1c2333; color: var(--text3);  border: 1px solid var(--border); }
+.b-phase     { background: #130e2e; color: #b0a0ff;       border: 1px solid #3b2e8a; }
+
+.sid { font-family: ui-monospace, monospace; font-size: 11px; color: var(--accent); background: #0d1f3e; padding: 2px 6px; border-radius: 4px; border: 1px solid #1b3a78; white-space: nowrap; }
+.est { font-family: monospace; font-size: 10px; color: var(--text2); background: var(--bg4); padding: 2px 6px; border-radius: 3px; border: 1px solid var(--border2); text-transform: uppercase; }
+
+/* ── kanban ── */
+.kanban { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+.k-col { background: var(--bg2); border: 1px solid var(--border); border-radius: var(--r); padding: 14px; }
+.k-col-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+.k-col-title { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .07em; }
+.k-count { font-size: 11px; color: var(--text3); background: var(--bg3); padding: 1px 7px; border-radius: 10px; }
+.k-card { background: var(--bg3); border: 1px solid var(--border); border-radius: var(--r-sm); padding: 11px 12px; margin-bottom: 8px; cursor: pointer; transition: border-color .15s; }
+.k-card:hover { border-color: var(--accent); }
+.k-card:last-child { margin-bottom: 0; }
+.k-id    { font-size: 10px; font-family: monospace; color: var(--accent); margin-bottom: 5px; }
+.k-title { font-size: 13px; font-weight: 500; line-height: 1.4; margin-bottom: 8px; }
+.k-meta  { display: flex; gap: 5px; flex-wrap: wrap; }
+
+/* ── progress ── */
+.prog-section { margin-bottom: 20px; }
+.prog-section h3 { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .07em; color: var(--text2); margin-bottom: 10px; }
+.prog-row { display: flex; align-items: center; gap: 10px; margin-bottom: 7px; }
+.prog-label { font-size: 12px; color: var(--text2); width: 180px; flex-shrink: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.prog-bar-bg { flex: 1; background: var(--bg3); border-radius: 4px; height: 5px; overflow: hidden; }
+.prog-bar    { height: 100%; border-radius: 4px; background: var(--green); transition: width .4s ease; }
+.prog-count  { font-size: 11px; color: var(--text3); width: 48px; text-align: right; flex-shrink: 0; }
+
+/* ── empty / loading ── */
+.empty   { text-align: center; padding: 40px; color: var(--text3); font-size: 13px; }
+.loading { display: flex; align-items: center; gap: 8px; color: var(--text3); font-size: 13px; padding: 18px; }
+.spin    { width: 14px; height: 14px; border: 2px solid var(--border); border-top-color: var(--accent); border-radius: 50%; animation: spin .65s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* ── toast ── */
+#toast { position: fixed; bottom: 20px; right: 20px; padding: 10px 16px; border-radius: var(--r); font-size: 13px; font-weight: 500; z-index: 999; opacity: 0; transform: translateY(6px); transition: all .2s; pointer-events: none; border: 1px solid; }
+#toast.show { opacity: 1; transform: translateY(0); }
+#toast.ok  { background: var(--bg3); border-color: var(--green);  color: var(--green); }
+#toast.err { background: var(--bg3); border-color: var(--red);    color: var(--red); }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="logo"><div class="logo-dot"></div>VEP Planning Dashboard</div>
+  <div class="topbar-sep"></div>
+  <div id="srv-badge" class="server-pill pill-ok">Server connected</div>
+</div>
+
+<div class="tabbar">
+  <div class="tab active" onclick="switchPane('backlog')">Backlog</div>
+  <div class="tab"        onclick="switchPane('sprint')">Current sprint</div>
+</div>
+
+<div class="main">
+
+  <!-- ═══════════════ BACKLOG PANE ═══════════════ -->
+  <div id="pane-backlog" class="pane active">
+
+    <div class="cards">
+      <div class="card"><div class="card-n n-all"    id="c-total" >—</div><div class="card-l">Total</div></div>
+      <div class="card"><div class="card-n n-done"   id="c-done"  >—</div><div class="card-l">Done</div></div>
+      <div class="card"><div class="card-n n-review" id="c-review">—</div><div class="card-l">Review</div></div>
+      <div class="card"><div class="card-n n-prog"   id="c-prog"  >—</div><div class="card-l">In progress</div></div>
+      <div class="card"><div class="card-n n-ready"  id="c-ready" >—</div><div class="card-l">Ready</div></div>
+      <div class="card"><div class="card-n n-draft"  id="c-draft" >—</div><div class="card-l">Draft</div></div>
+    </div>
+
+    <div class="toolbar">
+      <div class="search-wrap">
+        <span class="search-icon">⌕</span>
+        <input id="q" type="text" placeholder="Search by story ID, title, epic, feature…" oninput="onSearch(this.value)">
+      </div>
+      <select id="f-phase"    onchange="applyFilters()"><option value="">All phases</option></select>
+      <select id="f-status"   onchange="applyFilters()">
+        <option value="">All statuses</option>
+        <option value="draft">Draft</option>
+        <option value="ready-for-dev">Ready for dev</option>
+        <option value="in-progress">In progress</option>
+        <option value="review">Review</option>
+        <option value="done">Done</option>
+      </select>
+      <select id="f-priority" onchange="applyFilters()">
+        <option value="">All priorities</option>
+        <option value="must-have">Must have</option>
+        <option value="should-have">Should have</option>
+        <option value="nice-to-have">Nice to have</option>
+      </select>
+    </div>
+
+    <div class="tbl-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>ID</th><th>Title</th><th>Phase</th><th>Epic</th>
+            <th>Feature</th><th>Priority</th><th>Est</th><th>Status</th>
+          </tr>
+        </thead>
+        <tbody id="tbl-body">
+          <tr><td colspan="8"><div class="loading"><div class="spin"></div>Loading stories…</div></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- ═══════════════ SPRINT PANE ═══════════════ -->
+  <div id="pane-sprint" class="pane">
+    <div class="prog-section">
+      <h3>Phase progress</h3>
+      <div id="prog-rows"></div>
+    </div>
+    <div class="kanban">
+      <div class="k-col">
+        <div class="k-col-head"><span class="k-col-title" style="color:var(--teal)">Ready for dev</span><span class="k-count" id="kc-ready">0</span></div>
+        <div id="k-ready"></div>
+      </div>
+      <div class="k-col">
+        <div class="k-col-head"><span class="k-col-title" style="color:var(--accent)">In progress</span><span class="k-count" id="kc-prog">0</span></div>
+        <div id="k-prog"></div>
+      </div>
+      <div class="k-col">
+        <div class="k-col-head"><span class="k-col-title" style="color:var(--purple)">In review</span><span class="k-count" id="kc-review">0</span></div>
+        <div id="k-review"></div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<div id="toast"></div>
+
+<script>
+// ── state ─────────────────────────────────────────────────────────────────────
+let rows        = [];       // all rows from /api/status
+let storyCache  = {};       // id → full story object (loaded on demand)
+let expanded    = null;     // currently expanded story id
+let searchTimer = null;
+
+// ── api ───────────────────────────────────────────────────────────────────────
+async function api(url, opts) {
+  try {
+    const r = await fetch(url, opts);
+    const j = await r.json();
+    if (!j.ok) throw new Error(j.error || 'Unknown API error');
+    document.getElementById('srv-badge').className = 'server-pill pill-ok';
+    document.getElementById('srv-badge').textContent = 'Server connected';
+    return j.data;
+  } catch (e) {
+    document.getElementById('srv-badge').className = 'server-pill pill-err';
+    document.getElementById('srv-badge').textContent = 'Server offline';
+    throw e;
+  }
+}
+
+async function fetchStory(id) {
+  if (storyCache[id]) return storyCache[id];
+  const s = await api(`/api/stories/${id}`);
+  storyCache[id] = s;
+  return s;
+}
+
+// ── toast ─────────────────────────────────────────────────────────────────────
+let toastTimer;
+function toast(msg, type = 'ok') {
+  const el = document.getElementById('toast');
+  el.textContent = msg; el.className = `show ${type}`;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.className = '', 2800);
+}
+
+// ── tabs ──────────────────────────────────────────────────────────────────────
+function switchPane(name) {
+  document.querySelectorAll('.tab').forEach((t, i) =>
+    t.classList.toggle('active', ['backlog','sprint'][i] === name));
+  document.querySelectorAll('.pane').forEach(p => p.classList.remove('active'));
+  document.getElementById(`pane-${name}`).classList.add('active');
+  if (name === 'sprint') buildSprint();
+}
+
+// ── badge factories ───────────────────────────────────────────────────────────
+const statusClass = {
+  draft: 'b-draft', 'ready-for-dev': 'b-ready', 'in-progress': 'b-inprog',
+  review: 'b-review', done: 'b-done', deprecated: 'b-deprecated'
+};
+const statusLabel = {
+  draft: 'Draft', 'ready-for-dev': 'Ready', 'in-progress': 'In progress',
+  review: 'Review', done: 'Done', deprecated: 'Deprecated'
+};
+const prioClass = { 'must-have': 'b-must', 'should-have': 'b-should', 'nice-to-have': 'b-nice' };
+const prioLabel = { 'must-have': 'Must', 'should-have': 'Should', 'nice-to-have': 'Nice' };
+
+function sbadge(s) { return `<span class="badge ${statusClass[s]||'b-draft'}">${statusLabel[s]||s}</span>`; }
+function pbadge(p) { return `<span class="badge ${prioClass[p]||'b-should'}">${prioLabel[p]||p}</span>`; }
+function phbadge(p){ return `<span class="badge b-phase">${(p||'').replace('PHASE-0','P').replace('PHASE-','P')}</span>`; }
+
+// ── backlog ───────────────────────────────────────────────────────────────────
+async function loadBacklog() {
+  rows = await api('/api/status');
+
+  // populate phase filter
+  const phases = [...new Set(rows.map(r => r.phase).filter(Boolean))].sort();
+  const pf = document.getElementById('f-phase');
+  phases.forEach(p => {
+    const o = document.createElement('option');
+    o.value = p; o.textContent = p; pf.appendChild(o);
+  });
+
+  updateCards(rows);
+  renderTable(rows);
+}
+
+function updateCards(data) {
+  document.getElementById('c-total') .textContent = data.length;
+  document.getElementById('c-done')  .textContent = data.filter(r => r.status === 'done').length;
+  document.getElementById('c-review').textContent = data.filter(r => r.status === 'review').length;
+  document.getElementById('c-prog')  .textContent = data.filter(r => r.status === 'in-progress').length;
+  document.getElementById('c-ready') .textContent = data.filter(r => r.status === 'ready-for-dev').length;
+  document.getElementById('c-draft') .textContent = data.filter(r => r.status === 'draft').length;
+}
+
+function filtered() {
+  const q  = document.getElementById('q').value.toLowerCase().trim();
+  const ph = document.getElementById('f-phase').value;
+  const st = document.getElementById('f-status').value;
+  const pr = document.getElementById('f-priority').value;
+  return rows.filter(r =>
+    (!q  || Object.values(r).some(v => String(v).toLowerCase().includes(q))) &&
+    (!ph || r.phase    === ph) &&
+    (!st || r.status   === st) &&
+    (!pr || r.priority === pr)
+  );
+}
+
+function applyFilters() { renderTable(filtered()); }
+
+function onSearch() {
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(applyFilters, 180);
+}
+
+function renderTable(data) {
+  expanded = null;
+  const tbody = document.getElementById('tbl-body');
+  if (!data.length) {
+    tbody.innerHTML = '<tr><td colspan="8"><div class="empty">No stories match your filters.</div></td></tr>';
+    return;
+  }
+  tbody.innerHTML = data.map(r => `
+    <tr class="s-row" data-id="${r.story_id}" onclick="toggleRow('${r.story_id}',this)">
+      <td><span class="sid">${r.story_id||'—'}</span></td>
+      <td>${r.title||'—'}</td>
+      <td>${phbadge(r.phase)}</td>
+      <td style="color:var(--text2);font-size:12px">${r.epic||'—'}</td>
+      <td style="color:var(--text2);font-size:12px">${r.feature||'—'}</td>
+      <td>${pbadge(r.priority)}</td>
+      <td><span class="est">${r.estimate||'—'}</span></td>
+      <td>${sbadge(r.status)}</td>
+    </tr>
+    <tr class="d-row" id="dr-${r.story_id}" style="display:none">
+      <td colspan="8"></td>
+    </tr>
+  `).join('');
+}
+
+async function toggleRow(id, storyRow) {
+  const dr = document.getElementById(`dr-${id}`);
+  if (expanded === id) {
+    dr.style.display = 'none';
+    storyRow.classList.remove('expanded');
+    expanded = null;
+    return;
+  }
+  // collapse previous
+  if (expanded) {
+    const prev = document.getElementById(`dr-${expanded}`);
+    if (prev) prev.style.display = 'none';
+    document.querySelector(`[data-id="${expanded}"]`)?.classList.remove('expanded');
+  }
+  expanded = id;
+  storyRow.classList.add('expanded');
+  dr.style.display = 'table-row';
+  dr.querySelector('td').innerHTML = '<div class="loading"><div class="spin"></div>Loading…</div>';
+  try {
+    const s = await fetchStory(id);
+    renderDetail(id, s, dr.querySelector('td'));
+  } catch (e) {
+    dr.querySelector('td').innerHTML = `<div style="padding:14px;color:var(--red)">Failed: ${e.message}</div>`;
+  }
+}
+
+function renderDetail(id, s, container) {
+  const acHtml = (s.acceptanceCriteria || []).map(ac =>
+    `<li class="ac-item">
+      <div class="ac-box ${ac.done ? 'done' : 'todo'}">${ac.done ? '✓' : ''}</div>
+      <span>${ac.text}</span>
+    </li>`
+  ).join('') || '<li class="ac-item" style="color:var(--text3)">None defined</li>';
+
+  container.innerHTML = `
+    <div class="d-panel">
+      <div class="d-section">
+        <h4>User story</h4>
+        <p>${s.userStory || '—'}</p>
+        <br>
+        <h4>Context</h4>
+        <p>${s.context || '—'}</p>
+      </div>
+      <div class="d-section">
+        <h4>Acceptance criteria</h4>
+        <ul class="ac-list">${acHtml}</ul>
+      </div>
+      <div class="d-section">
+        <h4>Governance and business rules</h4>
+        <p>${s.governanceRules || 'None.'}</p>
+      </div>
+      <div class="d-section">
+        <h4>Test notes</h4>
+        <p>${s.testNotes || '—'}</p>
+      </div>
+      <div class="d-actions">
+        <button class="btn btn-ghost" onclick="openEdit('${id}')">Edit</button>
+        <button class="btn btn-ghost" onclick="toggleRow('${id}', document.querySelector('[data-id=\\'${id}\\']'))">Close</button>
+      </div>
+    </div>`;
+}
+
+async function openEdit(id) {
+  const s = await fetchStory(id);
+  const container = document.getElementById(`dr-${id}`).querySelector('td');
+  const acInputs = (s.acceptanceCriteria || []).map((ac, i) => `
+    <div class="ac-edit-row">
+      <input type="checkbox" id="ac-cb-${i}" ${ac.done ? 'checked' : ''}>
+      <input type="text" id="ac-tx-${i}" value="${(ac.text || '').replace(/"/g, '&quot;')}">
+    </div>`).join('');
+
+  container.innerHTML = `
+    <div class="d-panel">
+      <div class="e-form">
+        <div class="fg">
+          <label>Title</label>
+          <input id="e-title" value="${(s.title||'').replace(/"/g,'&quot;')}">
+        </div>
+        <div class="fg">
+          <label>Status</label>
+          <select id="e-status">
+            ${['draft','ready-for-dev','in-progress','review','done'].map(v =>
+              `<option value="${v}"${s.status===v?' selected':''}>${statusLabel[v]||v}</option>`).join('')}
+          </select>
+        </div>
+        <div class="fg">
+          <label>Priority</label>
+          <select id="e-priority">
+            ${['must-have','should-have','nice-to-have'].map(v =>
+              `<option value="${v}"${s.priority===v?' selected':''}>${prioLabel[v]||v}</option>`).join('')}
+          </select>
+        </div>
+        <div class="fg">
+          <label>Estimate</label>
+          <select id="e-estimate">
+            ${['xs','s','m','l','xl'].map(v =>
+              `<option value="${v}"${s.estimate===v?' selected':''}>${v.toUpperCase()}</option>`).join('')}
+          </select>
+        </div>
+        <div class="fg full">
+          <label>Acceptance criteria</label>
+          <div id="e-ac">${acInputs}</div>
+        </div>
+        <div class="form-btns">
+          <button class="btn btn-primary" onclick="saveStory('${id}',${(s.acceptanceCriteria||[]).length})">Save changes</button>
+          <button class="btn btn-ghost"   onclick="fetchStory('${id}').then(s => renderDetail('${id}',s,document.getElementById('dr-${id}').querySelector('td')))">Cancel</button>
+        </div>
+      </div>
+    </div>`;
+}
+
+async function saveStory(id, acCount) {
+  const title    = document.getElementById('e-title').value;
+  const status   = document.getElementById('e-status').value;
+  const priority = document.getElementById('e-priority').value;
+  const estimate = document.getElementById('e-estimate').value;
+  const acceptanceCriteria = Array.from({ length: acCount }, (_, i) => ({
+    done: document.getElementById(`ac-cb-${i}`)?.checked || false,
+    text: document.getElementById(`ac-tx-${i}`)?.value   || '',
+  }));
+
+  try {
+    await api(`/api/stories/${id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ title, status, priority, estimate, acceptanceCriteria }),
+    });
+
+    // update local row
+    const row = rows.find(r => r.story_id === id);
+    if (row) Object.assign(row, { title, status, priority, estimate });
+
+    // bust story cache so detail reloads fresh
+    delete storyCache[id];
+
+    applyFilters();
+    updateCards(rows);
+    toast(`${id} saved`);
+
+    // reload detail panel
+    const s = await fetchStory(id);
+    renderDetail(id, s, document.getElementById(`dr-${id}`).querySelector('td'));
+  } catch (e) {
+    toast(`Save failed: ${e.message}`, 'err');
+  }
+}
+
+// ── sprint / kanban ───────────────────────────────────────────────────────────
+function buildSprint() {
+  const active = rows.filter(r => ['ready-for-dev','in-progress','review'].includes(r.status));
+  const cols = { 'ready-for-dev': 'ready', 'in-progress': 'prog', 'review': 'review' };
+
+  Object.entries(cols).forEach(([status, key]) => {
+    const group = active.filter(r => r.status === status);
+    document.getElementById(`kc-${key}`).textContent = group.length;
+    document.getElementById(`k-${key}`).innerHTML = group.length
+      ? group.map(r => `
+          <div class="k-card" onclick="switchPane('backlog');setTimeout(()=>{
+            const el=document.querySelector('[data-id=\\'${r.story_id}\\']');
+            if(el){el.scrollIntoView({behavior:'smooth',block:'center'});el.click();}
+          },80)">
+            <div class="k-id">${r.story_id}</div>
+            <div class="k-title">${r.title||'—'}</div>
+            <div class="k-meta">${pbadge(r.priority)}<span class="est">${r.estimate||'—'}</span></div>
+          </div>`).join('')
+      : '<div style="color:var(--text3);font-size:12px;padding:4px 0">No stories</div>';
+  });
+
+  // phase progress bars
+  const phases = [...new Set(rows.map(r => r.phase).filter(Boolean))].sort();
+  document.getElementById('prog-rows').innerHTML = phases.map(p => {
+    const pr   = rows.filter(r => r.phase === p);
+    const done = pr.filter(r => r.status === 'done').length;
+    const pct  = pr.length ? Math.round(done / pr.length * 100) : 0;
+    return `
+      <div class="prog-row">
+        <div class="prog-label">${p}</div>
+        <div class="prog-bar-bg"><div class="prog-bar" style="width:${pct}%"></div></div>
+        <div class="prog-count">${done} / ${pr.length}</div>
+      </div>`;
+  }).join('');
+}
+
+// ── init ──────────────────────────────────────────────────────────────────────
+loadBacklog().catch(e => {
+  document.getElementById('tbl-body').innerHTML = `
+    <tr><td colspan="8" style="padding:24px">
+      <div style="color:var(--red);font-size:13px;margin-bottom:8px">Cannot connect to server</div>
+      <div style="color:var(--text3);font-size:12px">
+        Open a new terminal tab and run:<br>
+        <code style="background:var(--bg3);padding:3px 8px;border-radius:4px;color:var(--accent)">
+          cd planning/tools && node server.js
+        </code>
+        <br>then refresh this page.
+      </div>
+    </td></tr>`;
+});
+</script>
+</body>
+</html>
